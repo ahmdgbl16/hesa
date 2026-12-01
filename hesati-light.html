@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سبورة</title>
+<style>
+  :root{
+    --bg:#f4f8f5; --card:#ffffff; --ink:#12241a; --muted:#5b6f63;
+    --line:#d7e5db; --brand:#0a6b2d; --brand2:#065f46;
+    --sky-bg:#e0f2fe; --sky-ink:#0369a1; --sky-line:#7dd3fc;
+    --danger:#b3261e; --amber:#b45309;
+    --grad:linear-gradient(160deg,#0a6b2d,#065f46);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; height:100%;}
+  body{font-family:"Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink); overflow:hidden;}
+  button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
+  input{font-family:inherit;}
+  .hidden{display:none !important;}
+
+  /* ---------- شريط المعلم العلوي: أيقونات موسومة فقط ---------- */
+  .tbar{
+    position:fixed; top:0; left:0; right:0; z-index:70;
+    padding-top:env(safe-area-inset-top);
+    background:var(--card); border-bottom:1px solid var(--line);
+    display:flex; align-items:stretch; gap:4px; padding-left:6px; padding-right:6px;
+    overflow-x:auto; scrollbar-width:none;
+  }
+  .tbar::-webkit-scrollbar{display:none;}
+  .ibtn{
+    flex:1 1 0; min-width:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    padding:7px 4px 6px; margin:4px 0; border-radius:12px;
+    border:1.5px solid var(--sky-line); background:var(--sky-bg); color:var(--sky-ink);
+    font-size:1.12rem; line-height:1.1;
+  }
+  .ibtn span{font-size:.68rem; font-weight:800; line-height:1.2;}
+  .ibtn.on{background:var(--grad); color:#fff; border-color:transparent;}
+  .ibtn.warn{background:#fef3c7; border-color:#f59e0b; color:var(--amber);}
+  .ibtn:disabled{opacity:.4; cursor:default;}
+  .tstat-chip{
+    position:absolute; top:calc(8px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:4;
+    background:rgba(255,255,255,.92); color:var(--brand2); font-size:.78rem; font-weight:800;
+    padding:4px 12px; border-radius:999px; border:1px solid var(--sky-line); white-space:nowrap; pointer-events:none;
+  }
+  body.role-student .tstat-chip{display:none;}
+  .bstrip{
+    position:fixed; left:0; right:0; bottom:0; z-index:70; height:24px;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    background:var(--card); border-top:1px solid var(--line);
+    font-size:.72rem; color:var(--muted); padding-bottom:env(safe-area-inset-bottom);
+  }
+  .bstrip .nm{font-weight:900; color:var(--ink);}
+
+  /* ---------- شاشة الطالب للدخول ---------- */
+  .join-wrap{
+    height:100%; height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; padding:16px; overflow:hidden;
+  }
+  .join-card{
+    width:100%; max-width:400px; background:var(--card); border:1px solid var(--line);
+    border-radius:16px; box-shadow:0 6px 22px rgba(6,60,35,.10); padding:18px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .join-card label{font-weight:800; font-size:1rem;}
+  .join-card input{
+    padding:13px 14px; border-radius:12px; border:1.5px solid var(--line);
+    font-size:1.05rem; background:#fff; color:var(--ink); width:100%;
+  }
+  .big-btn{padding:15px; border-radius:14px; background:var(--grad); color:#fff; font-weight:900; font-size:1.15rem; width:100%; min-height:56px;}
+  .big-btn:disabled{opacity:.45;}
+  .status-line{font-weight:800; font-size:.95rem; text-align:center; line-height:1.8; min-height:1.8em;}
+  .status-line .dim{color:var(--muted); font-weight:600; font-size:.88rem;}
+  .mini-foot{text-align:center; font-size:.85rem; color:var(--muted); line-height:1.9;}
+  .mini-foot .nm{font-weight:900; color:var(--ink);}
+  .dua-shine{
+    font-weight:900;
+    background:linear-gradient(100deg,#0a2a6b 20%,#ffd94d 40%,#0a2a6b 60%);
+    background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:duaShine 3.2s linear infinite;
+  }
+  @keyframes duaShine{to{background-position:-220% 0;}}
+
+  /* ---------- السبورة ---------- */
+  .board-screen{position:fixed; inset:0; z-index:60; background:var(--sky-bg); display:none; flex-direction:column;}
+  .board-screen.show{display:flex;}
+  body.role-teacher .board-screen{top:64px; bottom:24px;}
+  .b-view{position:relative; flex:1; overflow:hidden; touch-action:none; display:flex; align-items:center; justify-content:center;}
+  .b-canvas{max-width:100%; max-height:100%; display:block; background:#fff; box-shadow:0 0 0 1px rgba(255,255,255,.15);}
+  .b-float{
+    position:absolute; top:calc(10px + env(safe-area-inset-top)); z-index:5;
+    width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:var(--sky-bg); color:var(--sky-ink); border:1.5px solid var(--sky-line); box-shadow:0 4px 14px rgba(0,0,0,.35); font-size:1.3rem;
+  }
+  .b-float.active{background:var(--grad); color:#fff; border-color:transparent;}
+  .b-float-tools{inset-inline-start:10px;}
+  .b-float-students{inset-inline-end:10px;}
+  body.role-teacher .b-float-students{display:none;}
+  body.role-teacher .b-float-close{display:none;}
+  .b-float-close{top:auto; bottom:calc(12px + env(safe-area-inset-bottom)); inset-inline-end:10px; background:#fee2e2; color:var(--danger); border-color:#fca5a5;}
+  .board-screen.chrome-hidden .b-float{opacity:.45;}
+  .b-bar{
+    position:absolute; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:6;
+    display:none; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center;
+    background:rgba(255,255,255,.97); border-radius:16px; padding:8px; max-width:calc(100vw - 16px); box-shadow:0 8px 26px rgba(0,0,0,.35);
+  }
+  .board-screen.tools-open .b-bar{display:flex;}
+  .b-btn{
+    min-width:46px; min-height:46px; padding:6px 10px; border-radius:12px; border:1.5px solid var(--sky-line);
+    background:var(--sky-bg); color:var(--sky-ink); font-weight:800; font-size:.9rem; display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  }
+  .b-btn.active{background:var(--grad); color:#fff; border-color:transparent;}
+  .b-btn:disabled{opacity:.4;}
+  .b-swatch{width:34px; height:34px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 0 0 1.5px rgba(0,0,0,.25); padding:0; min-width:34px; min-height:34px;}
+  .b-swatch.active{box-shadow:0 0 0 3px var(--brand);}
+  .b-pageinfo{color:var(--sky-ink); font-weight:900; font-size:.9rem; padding:0 4px;}
+  .b-students{
+    position:absolute; top:calc(10px + env(safe-area-inset-top)); inset-inline-end:8px; z-index:7; width:min(300px,calc(100vw - 16px));
+    background:rgba(255,255,255,.98); border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.4); padding:12px; display:none;
+  }
+  .b-students.show{display:block;}
+  .b-students h4{margin:0 0 8px; font-size:.98rem; font-weight:900;}
+  .b-turnline{font-size:.9rem; font-weight:800; color:var(--brand2); margin-bottom:8px; line-height:1.7;}
+  .chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; padding:9px 13px; border-radius:999px;
+    border:1.5px solid var(--sky-line); background:var(--sky-bg); color:var(--sky-ink); font-weight:800; font-size:.95rem; min-height:44px;
+  }
+  .chip.active{background:var(--grad); color:#fff; border-color:transparent;}
+  .empty-note{color:var(--muted); font-size:.9rem; line-height:1.8;}
+  .s-status{
+    position:absolute; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:5;
+    background:rgba(10,42,107,.92); color:#fff; font-weight:800; font-size:.95rem; padding:9px 16px; border-radius:999px; max-width:calc(100vw - 150px); text-align:center; line-height:1.6;
+  }
+  .s-mic{
+    position:absolute; bottom:calc(16px + env(safe-area-inset-bottom)); inset-inline-start:14px; z-index:6;
+    width:68px; height:68px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:var(--sky-bg); color:var(--sky-ink); border:2px solid var(--sky-line); box-shadow:0 6px 20px rgba(0,0,0,.4); font-size:1.7rem;
+  }
+  .s-mic.live{background:var(--grad); color:#fff; border-color:transparent;}
+  .s-mic:disabled{opacity:.45;}
+  .toast{
+    position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(20px);
+    background:#12241a; color:#fff; padding:11px 18px; border-radius:12px; font-weight:700; font-size:.95rem; z-index:200;
+    opacity:0; pointer-events:none; transition:all .25s; max-width:calc(100vw - 32px); text-align:center; line-height:1.7;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  .b-size .dot{display:inline-block; border-radius:50%; background:currentColor; margin-inline-end:5px; vertical-align:middle;}
+  .pin-row{margin:2px 0 10px; text-align:start;}
+  .pin-row label{display:block; font-size:.82rem; font-weight:800; margin-bottom:5px;}
+  .pin-row input{
+    width:100%; box-sizing:border-box; min-height:42px; padding:8px 10px; border-radius:10px;
+    border:1.5px solid var(--sky-line); background:var(--sky-bg); color:var(--ink);
+    font-family:inherit; font-size:1rem; font-weight:700; text-align:center; letter-spacing:2px;
+  }
+  body.role-student .pin-row{display:none;}
+  .mode-row{display:flex; gap:8px; margin:2px 0 10px;}
+  .mode-chip{
+    flex:1; min-height:42px; border-radius:10px; border:1.5px solid var(--sky-line);
+    background:var(--sky-bg); color:var(--sky-ink); font-family:inherit; font-weight:800; font-size:.9rem; cursor:pointer;
+  }
+  .mode-chip.on{background:var(--on-grad); color:#fff; border-color:transparent;}
+  body.role-student .mode-row{display:none;}
+  .share-alt{
+    position:fixed; inset:0; z-index:210; background:rgba(2,32,54,.45);
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  .share-alt-card{
+    background:#fff; border:2px solid var(--sky-line); border-radius:18px; padding:20px 18px;
+    max-width:430px; width:100%; display:flex; flex-direction:column; gap:12px; box-shadow:0 18px 40px rgba(2,32,54,.35);
+  }
+  .share-alt-txt{font-size:1.06rem; font-weight:700; line-height:1.9; color:var(--ink);}
+  .alt-close{
+    min-height:46px; border-radius:12px; border:1px solid var(--line); background:var(--sky-bg);
+    color:var(--sky-ink); font-family:inherit; font-weight:800; font-size:1rem; cursor:pointer;
+  }
+  .toast.err{background:var(--danger);}
+</style>
+</head>
+<body>
+
+<!-- ================= المعلم: شريط أيقونات + سبورة ================= -->
+<div id="teacherView" class="hidden">
+  <div class="tbar">
+    <button class="ibtn" id="btnStart" type="button">▶️<span>بدء</span></button>
+    <button class="ibtn" id="btnCopy" type="button" disabled>🔗<span>الرابط</span></button>
+    <button class="ibtn" id="btnBoardFile" type="button">📄<span>ملف</span></button>
+    <button class="ibtn" id="btnScreen" type="button" disabled>🖥️<span>شاشة</span></button>
+    <button class="ibtn" id="btnMic" type="button">🎙️<span>المايك</span></button>
+    <button class="ibtn" id="btnStudentsTop" type="button">👥<span>الطلاب</span></button>
+    <button class="ibtn warn" id="btnEnd" type="button" disabled>⏹️<span>إنهاء</span></button>
+  </div>
+  <div class="bstrip"><span class="nm">إعداد المعلم: أحمد فتحي أبو جبل</span><span>•</span><span>إصدار الكود ١٠</span></div>
+</div>
+
+<!-- ================= الطالب: دخول فقط ================= -->
+<div id="studentView" class="hidden">
+  <div class="join-wrap">
+    <div class="join-card">
+      <label for="sName">الاسم</label>
+      <input id="sName" type="text" maxlength="30" placeholder="اكتب اسمك" autocomplete="name">
+      <label for="sPin">🔑 رقم دخول الحصة</label>
+      <input id="sPin" type="tel" inputmode="numeric" maxlength="6" placeholder="إن أعطاك المعلم رقمًا اكتبه هنا" autocomplete="off">
+      <button class="big-btn" id="btnJoin" type="button" disabled>دخول</button>
+      <div class="status-line" id="sStatus"><span class="dim">…</span></div>
+    </div>
+    <div class="mini-foot">
+      <div class="nm">إعداد المعلم: أحمد فتحي أبو جبل</div>
+      <div class="dua-shine">رحم الله والديّ وغفر لهما وأسكنهما فسيح جناته</div>
+      <div>إصدار الكود ١٠</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= السبورة ================= -->
+<div class="board-screen" id="boardScreen">
+  <div class="b-view" id="bView">
+    <canvas class="b-canvas" id="bCanvas" width="1000" height="700"></canvas>
+    <video id="bScreenVideo" class="hidden" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:3;"></video>
+    <div class="s-status hidden" id="bScreenTag" style="z-index:4;">🖥️ شاشة المعلم</div>
+    <div class="s-status hidden" id="bStatus"></div>
+    <div class="tstat-chip" id="tStatus">جاهز</div>
+    <button class="b-float b-float-tools" id="bBtnTools" type="button" aria-label="أدوات السبورة">✏️</button>
+    <button class="b-float b-float-students" id="bBtnStudents" type="button" aria-label="الطلاب">👥</button>
+    <button class="b-float b-float-close" id="bBtnClose" type="button" aria-label="إغلاق">✕</button>
+    <button class="s-mic hidden" id="bBtnMic" type="button" aria-label="المايك">🎙️</button>
+    <div class="b-students" id="bStudents">
+      <h4>الطلاب</h4>
+      <div class="mode-row">
+        <button class="mode-chip on" id="modeRot" type="button">🔄 رابط متغيّر</button>
+        <button class="mode-chip" id="modeFixed" type="button">📌 رابط ثابت</button>
+      </div>
+      <div class="pin-row" id="pinRow">
+        <label for="tPin">🔑 رقم دخول الحصة (اختياري)</label>
+        <input id="tPin" type="tel" inputmode="numeric" maxlength="6" placeholder="اتركه فارغًا = دخول مفتوح">
+      </div>
+      <div class="b-turnline" id="bTurnLine"></div>
+      <div class="chips" id="bRoster"></div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="b-btn" id="btnNext" type="button" disabled>التالي ▼</button>
+        <button class="b-btn" id="btnMuteAll" type="button" disabled>🔇 كتم الجميع</button>
+      </div>
+    </div>
+    <div class="b-bar" id="bBar">
+      <button class="b-swatch" data-color="#111111" style="background:#111111" type="button" aria-label="أسود"></button>
+      <button class="b-swatch" data-color="#c62828" style="background:#c62828" type="button" aria-label="أحمر"></button>
+      <button class="b-swatch" data-color="#1565c0" style="background:#1565c0" type="button" aria-label="أزرق"></button>
+      <button class="b-swatch" data-color="#0a6b2d" style="background:#0a6b2d" type="button" aria-label="أخضر"></button>
+      <button class="b-btn b-size" data-w="0.003" type="button"><span class="dot" style="width:5px;height:5px"></span>رفيع</button>
+      <button class="b-btn b-size active" data-w="0.006" type="button"><span class="dot" style="width:9px;height:9px"></span>متوسط</button>
+      <button class="b-btn b-size" data-w="0.013" type="button"><span class="dot" style="width:14px;height:14px"></span>سميك</button>
+      <button class="b-btn" id="bBtnEraser" type="button">🧽 مسّاحة</button>
+      <button class="b-btn" id="bBtnUndo" type="button">↩️ تراجع</button>
+      <button class="b-btn" id="bBtnClear" type="button">🗑️ مسح</button>
+      <button class="b-btn" id="bBtnPrev" type="button">‹</button>
+      <span class="b-pageinfo" id="bPageInfo">١ / ١</span>
+      <button class="b-btn" id="bBtnNext" type="button">›</button>
+      <button class="b-btn" id="bBtnAddFile" type="button">📄 ملف</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*,application/pdf" class="hidden">
+<div class="toast" id="toast"></div>
+<div class="share-alt hidden" id="shareAlt">
+  <div class="share-alt-card">
+    <div class="share-alt-txt">📱 متصفح الآيفون نفسه لا يتيح مشاركة الشاشة لأي موقع — هذا قيد من آبل وليس من التطبيق.<br>البديل الفوري: صوّر الشاشة المطلوبة ثم اختر الصورة هنا فتظهر للطلاب على السبورة فورًا.</div>
+    <button class="s-join" id="altPick" type="button">🖼️ اختيار صورة الآن</button>
+    <button class="alt-close" id="altClose" type="button">إغلاق</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<script>
+"use strict";
+function $(id) { return document.getElementById(id); }
+function normPin(s) { return String(s == null ? "" : s).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/\D/g, "").slice(0, 6); }
+function hindi(v) { return String(v).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[+d]; }); }
+var toastTimer = null;
+function toast(msg, isErr) {
+  var t = $("toast"); t.textContent = msg; t.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = "toast"; }, 3400);
+}
+var hashMatch = /#student-(\d{6})/.exec(location.hash || "");
+var IS_STUDENT = !!hashMatch;
+var LESSON_CODE = hashMatch ? hashMatch[1] : null;
+var TEACHER_PEER_ID = function (code) { return "hlight1-t-" + code; };
+
+/* ================= السبورة المشتركة ================= */
+var Board = {
+  pages: [],
+  cur: 0,
+  color: "#111111", erasing: false, penW: 0.006,
+  onSeg: null, onPage: null, onSync: null,
+  drawing: false, lastPt: null, curStroke: null,
+
+  canvas: function () { return $("bCanvas"); },
+  ctx: function () { return this.canvas().getContext("2d"); },
+
+  addPage: function (src) {
+    var pg = { src: src || null, img: null, strokes: [] };
+    this.pages.push(pg);
+    var self = this;
+    if (src) { var im = new Image(); im.onload = function () { pg.img = im; if (self.pages[self.cur] === pg) self.fitAndDraw(); }; im.src = src; }
+    return pg;
+  },
+  setPages: function (srcs, strokesArr, cur) {
+    this.pages = [];
+    for (var i = 0; i < srcs.length; i++) {
+      var pg = this.addPage(srcs[i]);
+      pg.strokes = (strokesArr && strokesArr[i]) || [];
+    }
+    if (!this.pages.length) this.addPage(null);
+    this.cur = Math.min(cur || 0, this.pages.length - 1);
+    this.fitAndDraw();
+  },
+  refitSoon: function () {
+    var B = this;
+    function fit() { if (!B.drawing) B.fitAndDraw(); }
+    if (window.requestAnimationFrame) requestAnimationFrame(fit);
+    setTimeout(fit, 200);
+    setTimeout(fit, 600);
+    setTimeout(fit, 1200);
+    setTimeout(fit, 2000);
+  },
+  fitAndDraw: function () {
+    var pg = this.pages[this.cur]; if (!pg) return;
+    var c = this.canvas();
+    var w, h;
+    if (pg.img) { w = pg.img.naturalWidth; h = pg.img.naturalHeight; }
+    else {
+      /* صفحة فارغة: أبعادها من مساحة العرض الحالية فتملأ الشاشة بلا فراغات
+         على أي جوال وبأي اتجاه — والرسمات نسبية فتتوافق بين الأجهزة */
+      var view = $("bView");
+      var vw = view ? view.clientWidth : 0, vh = view ? view.clientHeight : 0;
+      if (vw > 10 && vh > 10) { w = 1000; h = Math.round(1000 * vh / vw); if (h < 400) h = 400; if (h > 2200) h = 2200; }
+      else { w = 1000; h = 700; }
+    }
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    this.draw();
+    var info = $("bPageInfo"); if (info) info.textContent = hindi(this.cur + 1) + " / " + hindi(this.pages.length);
+  },
+  draw: function () {
+    var pg = this.pages[this.cur]; if (!pg) return;
+    var c = this.canvas(), x = this.ctx();
+    x.save();
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+    if (pg.img) x.drawImage(pg.img, 0, 0, c.width, c.height);
+    for (var i = 0; i < pg.strokes.length; i++) this.drawStroke(pg.strokes[i]);
+    x.restore();
+  },
+  drawStroke: function (s) {
+    var c = this.canvas(), x = this.ctx();
+    x.save();
+    x.lineCap = "round"; x.lineJoin = "round";
+    x.strokeStyle = s.erase ? "#ffffff" : s.color;
+    x.lineWidth = Math.max(1.4, s.w * c.width);
+    x.beginPath();
+    for (var i = 0; i < s.pts.length; i++) {
+      var px = s.pts[i][0] * c.width, py = s.pts[i][1] * c.height;
+      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    if (s.pts.length === 1) x.lineTo(s.pts[0][0] * c.width + 0.1, s.pts[0][1] * c.height + 0.1);
+    x.stroke(); x.restore();
+  },
+  drawSeg: function (pageIdx, seg) {
+    if (pageIdx !== this.cur) return;
+    var c = this.canvas(), x = this.ctx();
+    x.save();
+    x.lineCap = "round"; x.lineJoin = "round";
+    x.strokeStyle = seg.erase ? "#ffffff" : seg.color;
+    x.lineWidth = Math.max(1.4, seg.w * c.width);
+    x.beginPath();
+    x.moveTo(seg.x0 * c.width, seg.y0 * c.height);
+    x.lineTo(seg.x1 * c.width, seg.y1 * c.height);
+    x.stroke(); x.restore();
+  },
+  toNorm: function (e) {
+    var r = this.canvas().getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  },
+  teacherDrawInit: function () {
+    var c = this.canvas(), self = this;
+    c.addEventListener("pointerdown", function (e) {
+      if (self.onDrawStart) self.onDrawStart();
+      if (!IS_TEACHER_BOARD) return;
+      var pg = self.pages[self.cur]; if (!pg) return;
+      self.drawing = true;
+      try { c.setPointerCapture(e.pointerId); } catch (err) {}
+      var p = self.toNorm(e);
+      self.lastPt = p;
+      self.curStroke = { pts: [p], color: self.color, w: self.erasing ? self.penW * 6 : self.penW, erase: self.erasing };
+      pg.strokes.push(self.curStroke);
+      self.drawSeg(self.cur, { x0: p[0], y0: p[1], x1: p[0], y1: p[1], color: self.color, w: self.curStroke.w, erase: self.erasing });
+      if (self.onSeg) self.onSeg({ page: self.cur, x0: p[0], y0: p[1], x1: p[0], y1: p[1], color: self.color, w: self.curStroke.w, erase: self.erasing });
+      e.preventDefault();
+    });
+    c.addEventListener("pointermove", function (e) {
+      if (!self.drawing || !self.curStroke) return;
+      var p = self.toNorm(e), l = self.lastPt;
+      if (Math.abs(p[0] - l[0]) < 0.0015 && Math.abs(p[1] - l[1]) < 0.0015) return;
+      self.curStroke.pts.push(p);
+      self.drawSeg(self.cur, { x0: l[0], y0: l[1], x1: p[0], y1: p[1], color: self.curStroke.color, w: self.curStroke.w, erase: self.curStroke.erase });
+      if (self.onSeg) self.onSeg({ page: self.cur, x0: l[0], y0: l[1], x1: p[0], y1: p[1], color: self.curStroke.color, w: self.curStroke.w, erase: self.curStroke.erase });
+      self.lastPt = p;
+    });
+    function endStroke() { self.drawing = false; self.curStroke = null; self.lastPt = null; }
+    c.addEventListener("pointerup", endStroke);
+    c.addEventListener("pointercancel", endStroke);
+  },
+  goto: function (i, silent) {
+    if (i < 0 || i >= this.pages.length) return;
+    this.cur = i; this.fitAndDraw();
+    if (!silent && this.onPage) this.onPage(i);
+  },
+  syncPageOut: function () { if (this.onSync) this.onSync(this.cur, this.pages[this.cur].strokes); }
+};
+var IS_TEACHER_BOARD = false;
+window.addEventListener("resize", function () { if (Board.pages.length) Board.fitAndDraw(); });
+window.addEventListener("orientationchange", function () { setTimeout(function () { if (Board.pages.length) Board.fitAndDraw(); }, 300); });
+if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { if (Board.pages.length && !Board.drawing) Board.fitAndDraw(); });
+var __firstTouchRefit = false;
+document.addEventListener("pointerdown", function () {
+  if (__firstTouchRefit) return; __firstTouchRefit = true;
+  setTimeout(function () { if (Board.pages.length && !Board.drawing) Board.fitAndDraw(); }, 250);
+}, true);
+</script>
+
+<script>
+/* ================= المعلم ================= */
+var T = {
+  peer: null, code: null, started: false, pin: "", mode: "rot", fixedCode: "",
+  students: {}, order: [], nextNum: 1,
+  turn: null, mutedAll: false,
+  actx: null, mixDest: null, teachDest: null, micGain: null, turnGain: null, turnSrc: null,
+  micStream: null, micOn: false,
+  screenStream: null, screenCalls: {}, pendingCalls: [],
+
+  init: function () {
+    $("teacherView").classList.remove("hidden");
+    document.body.classList.add("role-teacher");
+    IS_TEACHER_BOARD = true;
+    $("boardScreen").classList.add("show");
+    Board.addPage(null); Board.fitAndDraw(); Board.teacherDrawInit();
+    Board.onSeg = function (seg) { T.broadcast({ type: "seg", seg: seg }); };
+    Board.onPage = function (i) { T.broadcast({ type: "page", i: i }); };
+    Board.onSync = function (i, strokes) { T.broadcast({ type: "syncPage", i: i, strokes: strokes }); };
+    $("btnStart").addEventListener("click", T.start);
+    $("btnEnd").addEventListener("click", T.end);
+    $("btnCopy").addEventListener("click", T.copyLink);
+    $("btnMic").addEventListener("click", T.toggleMic);
+    $("btnScreen").addEventListener("click", T.toggleScreen);
+    $("altClose").addEventListener("click", function () { $("shareAlt").classList.add("hidden"); });
+    $("altPick").addEventListener("click", function () { $("shareAlt").classList.add("hidden"); $("fileInput").click(); });
+    $("btnNext").addEventListener("click", T.nextTurn);
+    $("btnMuteAll").addEventListener("click", T.toggleMuteAll);
+    $("btnBoardFile").addEventListener("click", function () { $("fileInput").click(); });
+    $("bBtnAddFile").addEventListener("click", function () { $("fileInput").click(); });
+    $("fileInput").addEventListener("change", function () { if (this.files && this.files[0]) loadFile(this.files[0]); this.value = ""; });
+    $("bBtnTools").addEventListener("click", function () { $("boardScreen").classList.toggle("tools-open"); });
+    Board.onDrawStart = function () { $("boardScreen").classList.remove("tools-open"); $("bStudents").classList.remove("show"); };
+    $("btnStudentsTop").addEventListener("click", function () { $("bStudents").classList.toggle("show"); T.renderRosters(); });
+    $("tPin").addEventListener("input", function () { T.pin = normPin($("tPin").value); try { localStorage.setItem("hesa-pin", T.pin); } catch (e) {} });
+    $("modeRot").addEventListener("click", function () { T.setMode("rot"); });
+    $("modeFixed").addEventListener("click", function () { T.setMode("fixed"); });
+    try {
+      T.mode = "fixed"; /* الثابت هو الإعداد التلقائي عند فتح التطبيق — المتغيّر اختيار داخل الجلسة */
+      T.fixedCode = localStorage.getItem("hesa-fixed") || "";
+      if (!/^\d{6}$/.test(T.fixedCode)) { T.fixedCode = String(Math.floor(100000 + Math.random() * 900000)); localStorage.setItem("hesa-fixed", T.fixedCode); }
+      if (!T.pin) T.pin = normPin(localStorage.getItem("hesa-pin") || "");
+    } catch (e) {}
+    $("tPin").value = T.pin;
+    T.applyModeUI();
+    Board.refitSoon();
+    $("bBtnEraser").addEventListener("click", function () { Board.erasing = !Board.erasing; this.classList.toggle("active", Board.erasing); });
+    $("bBtnUndo").addEventListener("click", function () { var pg = Board.pages[Board.cur]; if (pg && pg.strokes.length) { pg.strokes.pop(); Board.draw(); Board.syncPageOut(); } });
+    $("bBtnClear").addEventListener("click", function () { var pg = Board.pages[Board.cur]; if (pg) { pg.strokes = []; Board.draw(); Board.syncPageOut(); } });
+    $("bBtnPrev").addEventListener("click", function () { Board.goto(Board.cur - 1); });
+    $("bBtnNext").addEventListener("click", function () { Board.goto(Board.cur + 1); });
+    var sw = document.querySelectorAll(".b-swatch");
+    for (var i = 0; i < sw.length; i++) (function (el) {
+      el.addEventListener("click", function () {
+        Board.color = el.getAttribute("data-color"); Board.erasing = false;
+        $("bBtnEraser").classList.remove("active");
+        for (var j = 0; j < sw.length; j++) sw[j].classList.toggle("active", sw[j] === el);
+      });
+    })(sw[i]);
+    if (sw.length) sw[0].classList.add("active");
+    var szs = document.querySelectorAll(".b-size");
+    for (var s2 = 0; s2 < szs.length; s2++) (function (el) {
+      el.addEventListener("click", function () {
+        Board.penW = parseFloat(el.getAttribute("data-w"));
+        for (var j2 = 0; j2 < szs.length; j2++) szs[j2].classList.toggle("active", szs[j2] === el);
+      });
+    })(szs[s2]);
+    $("btnMic").classList.toggle("on", T.micOn);
+  },
+
+  applyModeUI: function () {
+    $("modeRot").classList.toggle("on", T.mode !== "fixed");
+    $("modeFixed").classList.toggle("on", T.mode === "fixed");
+    $("pinRow").style.display = (T.mode === "fixed") ? "" : "none";
+  },
+  setMode: function (m) {
+    if (T.mode === m) return;
+    T.mode = m;
+    T.applyModeUI();
+    if (T.started) toast("سيُطبَّق نوع الرابط من الحصة القادمة.");
+  },
+
+  setStatus: function () {
+    var el = $("tStatus"); if (!el) return;
+    if (!T.started) el.textContent = "جاهز";
+    else el.textContent = "🟢 " + hindi(T.order.length) + (T.order.length === 1 ? " طالب" : " طلاب");
+  },
+
+  start: function () {
+    if (T.started) return;
+    T.micOn = false;
+    if (T.micGain) T.micGain.gain.value = 0;
+    $("btnMic").classList.remove("on");
+    T.code = (T.mode === "fixed") ? T.fixedCode : String(Math.floor(100000 + Math.random() * 900000));
+    T.peer = new Peer(TEACHER_PEER_ID(T.code));
+    T.peer.on("open", function () {
+      T.started = true;
+      $("btnStart").classList.add("on");
+      $("btnCopy").disabled = false; $("btnEnd").disabled = false; $("btnScreen").disabled = false;
+      T.setStatus();
+      T.ensureMixer();
+      toast("بدأت — انسخ الرابط وأرسله لطلابك.");
+    });
+    T.peer.on("connection", T.onConn);
+    T.peer.on("call", T.onCall);
+    T.peer.on("error", function (e) {
+      if (e && e.type === "unavailable-id") {
+        if (T.mode === "fixed") { T.peer = null; T.started = false; toast("الرابط الثابت مفتوح في نافذة أخرى — أغلقها أولًا.", true); }
+        else { T.peer = null; T.started = false; T.start(); }
+      }
+    });
+  },
+
+  end: function () {
+    T.stopScreen();
+    /* قطع كامل: إشعار الطلاب ثم إغلاق كل مكالمة واتصال وإيقاف المايك
+       والمازج وعناصر السماع — حتى لا يستمر الصوت بعد انتهاء الحصة */
+    for (var k in T.students) {
+      var st = T.students[k];
+      if (st.conn) { try { st.conn.send({ type: "bye" }); } catch (e) {} try { st.conn.close(); } catch (e) {} }
+      if (st.call) { try { st.call.close(); } catch (e) {} }
+      if (st.mon) { try { st.mon.pause(); st.mon.srcObject = null; st.mon.remove(); } catch (e) {} }
+    }
+    if (T.micStream) { T.micStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); T.micStream = null; }
+    if (T.actx) { try { T.actx.close(); } catch (e) {} T.actx = null; T.mixDest = null; T.teachDest = null; T.micGain = null; T.turnGain = null; T.turnSrc = null; }
+    if (T.peer) { try { T.peer.destroy(); } catch (e) {} }
+    T.peer = null; T.started = false; T.code = null; T.nextNum = 1;
+    $("btnMic").classList.remove("on");
+    T.students = {}; T.order = []; T.turn = null; T.mutedAll = false;
+    $("btnStart").classList.remove("on");
+    $("btnCopy").disabled = true; $("btnEnd").disabled = true; $("btnScreen").disabled = true;
+    T.setStatus();
+    T.renderRosters();
+    toast("انتهت — وانقطع الرابط.");
+  },
+
+  copyLink: function () {
+    if (!T.code) return;
+    var link = location.href.split("#")[0] + "#student-" + T.code;
+    function done() { toast(T.mode === "fixed" && T.pin ? "تم نسخ الرابط — أخبر طلابك برقم الدخول: " + hindi(T.pin) : "تم نسخ الرابط — أرسله لطلابك."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { prompt("انسخ الرابط:", link); });
+    else prompt("انسخ الرابط:", link);
+  },
+
+  ensureMixer: function () {
+    if (T.actx) { if (T.actx.state === "suspended") T.actx.resume(); return; }
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    T.actx = new AC();
+    T.mixDest = T.actx.createMediaStreamDestination();
+    T.teachDest = T.actx.createMediaStreamDestination();
+    T.micGain = T.actx.createGain(); T.micGain.gain.value = T.micOn ? 1 : 0;
+    T.micGain.connect(T.mixDest); T.micGain.connect(T.teachDest);
+    T.turnGain = T.actx.createGain(); T.turnGain.gain.value = 1; T.turnGain.connect(T.mixDest);
+    var got = false;
+    function attach(stream) {
+      if (got || !stream) return; got = true;
+      T.micStream = stream;
+      try { var src = T.actx.createMediaStreamSource(stream); src.connect(T.micGain); } catch (e) {}
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        .then(attach).catch(function () { toast("لا يوجد مايك على هذا الجهاز — يمكنك العرض والكتابة وسماع الطلاب.", true); });
+    }
+  },
+
+  toggleMic: function () {
+    T.micOn = !T.micOn;
+    if (T.micGain) T.micGain.gain.value = T.micOn ? 1 : 0;
+    $("btnMic").classList.toggle("on", T.micOn);
+  },
+
+  toggleScreen: function () { if (T.screenStream) T.stopScreen(); else T.startScreen(); },
+  startScreen: function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { $("shareAlt").classList.remove("hidden"); return; }
+    navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 5 }, width: { max: 1280 }, height: { max: 720 } }, audio: false })
+      .then(function (stream) {
+        T.screenStream = stream;
+        var vt = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+        if (vt) vt.onended = function () { T.stopScreen(); };
+        for (var k in T.students) T.screenCallFor(+k);
+        T.broadcast({ type: "screenOn" });
+        $("btnScreen").classList.add("on");
+        toast("تشارك شاشتك الآن.");
+      })
+      .catch(function () { toast("لم تتم مشاركة الشاشة.", true); });
+  },
+  screenCallFor: function (num) {
+    var st = T.students[num];
+    if (!st || !T.screenStream || !T.peer || T.screenCalls[num]) return;
+    try { T.screenCalls[num] = T.peer.call(st.conn.peer, T.screenStream); } catch (e) {}
+  },
+  stopScreen: function () {
+    if (T.screenStream) { T.screenStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); T.screenStream = null; }
+    for (var k in T.screenCalls) { try { T.screenCalls[k].close(); } catch (e) {} }
+    T.screenCalls = {};
+    T.broadcast({ type: "screenOff" });
+    $("btnScreen").classList.remove("on");
+  },
+
+  onConn: function (conn) {
+    conn.on("data", function (msg) {
+      if (!msg || !msg.type) return;
+      if (msg.type === "hello") {
+        if (T.mode === "fixed" && T.pin && normPin(msg.pin) !== T.pin) {
+          try { conn.send({ type: "pinBad" }); } catch (e) {}
+          for (var pj = T.pendingCalls.length - 1; pj >= 0; pj--) {
+            if (T.pendingCalls[pj].peer === conn.peer) { try { T.pendingCalls[pj].close(); } catch (e) {} T.pendingCalls.splice(pj, 1); }
+          }
+          return;
+        }
+        var num = T.nextNum++;
+        T.students[num] = { name: String(msg.name || "طالب").slice(0, 30), conn: conn, call: null, stream: null, mon: null, muted: false };
+        T.order.push(num);
+        conn.send({ type: "you", num: num });
+        if (T.screenStream) { conn.send({ type: "screenOn" }); T.screenCallFor(num); }
+        for (var pi = 0; pi < T.pendingCalls.length; pi++) {
+          if (T.pendingCalls[pi].peer === conn.peer) { T.attachCall(num, T.pendingCalls[pi]); break; }
+        }
+        T.sendBoardTo(conn);
+        T.sendState();
+        if (T.turn === null) T.setTurn(num); else { T.renderRosters(); T.setStatus(); }
+        conn.on("close", function () { T.dropStudent(num); });
+      }
+    });
+  },
+
+  numForPeer: function (peerId) {
+    for (var k in T.students) { if (T.students[k].conn && T.students[k].conn.peer === peerId) return +k; }
+    return null;
+  },
+  onCall: function (call) {
+    var num = T.numForPeer(call.peer);
+    if (num === null) {
+      T.pendingCalls.push(call);
+      setTimeout(function () { var n2 = T.numForPeer(call.peer); if (n2 !== null) T.attachCall(n2, call); }, 600);
+      return;
+    }
+    T.attachCall(num, call);
+  },
+  attachCall: function (num, call) {
+    var st = T.students[num];
+    if (!st || st.call === call) return;
+    T.pendingCalls = T.pendingCalls.filter(function (c) { return c !== call; });
+    st.call = call;
+    T.ensureMixer();
+    call.answer(T.outStreamFor(num));
+    call.on("stream", function (stream) {
+      st.stream = stream;
+      T.ensureMonitor(num);
+      T.routeAudio();
+    });
+    call.on("close", function () { T.dropStudent(num); });
+  },
+
+  outStreamFor: function (num) {
+    if (!T.actx) return undefined;
+    return (num === T.turn) ? T.teachDest.stream : T.mixDest.stream;
+  },
+
+  ensureMonitor: function (num) {
+    var st = T.students[num]; if (!st || !st.stream) return;
+    if (!st.mon) {
+      st.mon = document.createElement("audio");
+      st.mon.autoplay = true; st.mon.setAttribute("playsinline", "");
+      st.mon.style.display = "none";
+      document.body.appendChild(st.mon);
+    }
+    if (st.mon.srcObject !== st.stream) st.mon.srcObject = st.stream;
+    T.syncMonitor(num);
+  },
+  syncMonitor: function (num) {
+    var st = T.students[num]; if (!st || !st.mon) return;
+    var audible = (num === T.turn) && !T.mutedAll && !st.muted;
+    st.mon.muted = !audible;
+    if (audible && st.mon.play) { var p = st.mon.play(); if (p && p.catch) p.catch(function () {}); }
+  },
+
+  routeAudio: function () {
+    if (!T.actx) return;
+    if (T.actx.state === "suspended") T.actx.resume();
+    if (T.turnSrc) { try { T.turnSrc.disconnect(); } catch (e) {} T.turnSrc = null; }
+    var st = T.students[T.turn];
+    if (st && st.stream && !T.mutedAll && !st.muted) {
+      try { T.turnSrc = T.actx.createMediaStreamSource(st.stream); T.turnSrc.connect(T.turnGain); } catch (e) {}
+    }
+    for (var k in T.students) {
+      var s = T.students[k];
+      T.syncMonitor(+k);
+      if (s.call && s.call.peerConnection) {
+        var want = T.outStreamFor(+k);
+        try {
+          var senders = s.call.peerConnection.getSenders();
+          for (var i = 0; i < senders.length; i++) {
+            if (senders[i].track && senders[i].track.kind === "audio" && want && want.getAudioTracks()[0] && senders[i].track !== want.getAudioTracks()[0]) senders[i].replaceTrack(want.getAudioTracks()[0]);
+          }
+        } catch (e) {}
+      }
+    }
+  },
+
+  setTurn: function (num) {
+    if (!T.students[num]) return;
+    T.turn = num;
+    T.students[num].muted = false;
+    T.routeAudio(); T.sendState(); T.renderRosters();
+  },
+  nextTurn: function () {
+    if (!T.order.length) return;
+    var i = T.order.indexOf(T.turn);
+    T.setTurn(T.order[(i + 1) % T.order.length]);
+  },
+  toggleMuteAll: function () {
+    T.mutedAll = !T.mutedAll;
+    $("btnMuteAll").textContent = T.mutedAll ? "🔊 فتح مايك الجميع" : "🔇 كتم الجميع";
+    T.routeAudio(); T.sendState(); T.renderRosters();
+    toast(T.mutedAll ? "تم كتم الجميع." : "تم فتح المايك لصاحب الدور.");
+  },
+
+  sendState: function () { T.broadcast({ type: "state", turn: T.turn, mutedAll: T.mutedAll }); },
+  broadcast: function (msg) { for (var k in T.students) { var c = T.students[k].conn; if (c && c.open) { try { c.send(msg); } catch (e) {} } } },
+  sendBoardTo: function (conn) {
+    var srcs = [], strokes = [];
+    for (var i = 0; i < Board.pages.length; i++) { srcs.push(Board.pages[i].src); strokes.push(Board.pages[i].strokes); }
+    try { conn.send({ type: "board", srcs: srcs, strokes: strokes, cur: Board.cur, show: true }); } catch (e) {}
+  },
+
+  dropStudent: function (num) {
+    var st = T.students[num]; if (!st) return;
+    if (st.call) { try { st.call.close(); } catch (e) {} }
+    if (st.mon) { try { st.mon.pause(); st.mon.srcObject = null; st.mon.remove(); } catch (e) {} }
+    if (T.screenCalls[num]) { try { T.screenCalls[num].close(); } catch (e) {} delete T.screenCalls[num]; }
+    delete T.students[num];
+    T.order = T.order.filter(function (n) { return n !== num; });
+    if (T.turn === num) { T.turn = T.order.length ? T.order[0] : null; T.routeAudio(); T.sendState(); }
+    T.renderRosters(); T.setStatus();
+  },
+
+  renderRosters: function () {
+    function chipHTML(num) {
+      var st = T.students[num];
+      return "<button type='button' class='chip" + (num === T.turn ? " active" : "") + "' data-num='" + num + "'>" +
+        hindi(num) + " — " + st.name + (num === T.turn ? " 🎙️" : "") + "</button>";
+    }
+    $("bRoster").innerHTML = T.order.length ? T.order.map(chipHTML).join("") : "<span class='empty-note'>لا أحد بعد</span>";
+    $("bTurnLine").textContent = T.turn !== null && T.students[T.turn] ? ("الدور عند: " + T.students[T.turn].name) : "";
+    $("btnNext").disabled = !T.order.length; $("btnMuteAll").disabled = !T.order.length;
+    var chips = $("bRoster").querySelectorAll(".chip");
+    for (var i = 0; i < chips.length; i++) (function (el) {
+      el.addEventListener("click", function () { T.setTurn(+el.getAttribute("data-num")); });
+    })(chips[i]);
+  }
+};
+
+function loadFile(file) {
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+    if (!window.pdfjsLib) { toast("قارئ PDF لم يُحمّل بعد — تحقق من النت وحاول ثانية.", true); return; }
+    pdfjsLib.getDocument({ data: file }).promise.then(function (pdf) {
+      var srcs = [], chain = Promise.resolve();
+      for (var p = 1; p <= pdf.numPages; p++) (function (pno) {
+        chain = chain.then(function () {
+          return pdf.getPage(pno).then(function (page) {
+            var vp = page.getViewport({ scale: 1 });
+            var scale = 1100 / vp.width;
+            var v2 = page.getViewport({ scale: scale });
+            var cv = document.createElement("canvas"); cv.width = v2.width; cv.height = v2.height;
+            return page.render({ canvasContext: cv.getContext("2d"), viewport: v2 }).promise.then(function () { srcs.push(cv.toDataURL("image/jpeg", 0.72)); });
+          });
+        });
+      })(p);
+      chain.then(function () { setBoardFiles(srcs); toast("تم إدراج " + hindi(srcs.length) + " صفحة."); });
+    }).catch(function () { toast("تعذّرت قراءة ملف PDF.", true); });
+  } else if (file.type.indexOf("image/") === 0) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var src = rd.result;
+        if (im.naturalWidth > 1400) {
+          var cv = document.createElement("canvas");
+          var r = 1400 / im.naturalWidth; cv.width = 1400; cv.height = Math.round(im.naturalHeight * r);
+          cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+          src = cv.toDataURL("image/jpeg", 0.8);
+        }
+        setBoardFiles([src]); toast("تم إدراج الصورة.");
+      };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  } else toast("اختر صورة أو PDF.", true);
+}
+function setBoardFiles(srcs) {
+  Board.pages = [];
+  for (var i = 0; i < srcs.length; i++) Board.addPage(srcs[i]);
+  Board.cur = 0; Board.fitAndDraw();
+  if (T.started) { for (var k in T.students) T.sendBoardTo(T.students[k].conn); }
+}
+</script>
+
+<script>
+/* ================= الطالب ================= */
+var S = {
+  peer: null, conn: null, call: null, peerOpen: false,
+  myNum: null, turn: null, mutedAll: false,
+  micStream: null, hasMic: false, selfMuted: true, micBusy: false, audioEl: null,
+
+  init: function () {
+    $("studentView").classList.remove("hidden");
+    document.body.classList.add("role-student");
+    $("bBtnTools").style.display = "none";
+    $("bBtnStudents").style.display = "none";
+    $("bBtnClose").style.display = "none";
+    $("bBar").style.display = "none";
+    $("bBtnMic").classList.remove("hidden");
+    $("sName").addEventListener("input", S.refreshJoin);
+    $("btnJoin").addEventListener("click", S.join);
+    $("bBtnMic").addEventListener("click", S.micTap);
+    S.peer = new Peer();
+    S.peer.on("open", function () { S.peerOpen = true; S.refreshJoin(); $("sStatus").innerHTML = "<span class='dim'>اكتب اسمك واضغط دخول</span>"; });
+    S.peer.on("error", function () { $("sStatus").innerHTML = "<span class='dim'>مشكلة في الاتصال — حدّث الصفحة</span>"; });
+    S.peer.on("call", function (call) {
+      try { call.answer(); } catch (e) {}
+      call.on("stream", function (stream) {
+        var v = $("bScreenVideo");
+        v.srcObject = stream; v.classList.remove("hidden");
+        $("bScreenTag").classList.remove("hidden");
+        $("boardScreen").classList.add("show");
+        var p = v.play(); if (p && p.catch) p.catch(function () {});
+      });
+      call.on("close", function () { S.hideScreen(); });
+    });
+  },
+
+  refreshJoin: function () { $("btnJoin").disabled = !(S.peerOpen && $("sName").value.trim().length >= 2); },
+  myName: function () { return $("sName").value.trim().slice(0, 30); },
+
+  silentStream: function () {
+    try { var AC = window.AudioContext || window.webkitAudioContext; var ctx = new AC(); return ctx.createMediaStreamDestination().stream; }
+    catch (e) { return null; }
+  },
+  getMic: function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(null);
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then(function (s) { return s; }).catch(function () { return null; });
+  },
+
+  join: function () {
+    S.torn = false;
+    if (!S.peer) S.peer = new Peer();
+    $("btnJoin").disabled = true;
+    $("sStatus").textContent = "جارٍ الدخول…";
+    S.getMic().then(function (stream) {
+      S.micStream = stream; S.hasMic = !!stream;
+      var out = stream || S.silentStream();
+      var teacherId = TEACHER_PEER_ID(LESSON_CODE);
+      S.conn = S.peer.connect(teacherId, { reliable: true });
+      S.conn.on("open", function () { S.conn.send({ type: "hello", name: S.myName(), pin: ($("sPin").value || "").trim() }); });
+      S.conn.on("data", S.onData);
+      var myConn = S.conn;
+      S.conn.on("close", function () { if (S.conn === myConn) S.teardown("انقطع الاتصال — انتهت الحصة."); });
+      S.call = S.peer.call(teacherId, out);
+      var myCall = S.call;
+      if (S.call) S.call.on("close", function () { if (S.call === myCall) S.teardown("انتهت الحصة."); });
+      if (S.call) S.call.on("stream", function (remote) {
+        if (!S.audioEl) { S.audioEl = document.createElement("audio"); S.audioEl.autoplay = true; S.audioEl.setAttribute("playsinline", ""); S.audioEl.style.display = "none"; document.body.appendChild(S.audioEl); }
+        S.audioEl.srcObject = remote;
+        var p = S.audioEl.play(); if (p && p.catch) p.catch(function () {});
+      });
+      $("sStatus").textContent = "تم الدخول.";
+      if (!S.hasMic) toast("فعّل المايك من إعدادات المتصفح لتتكلم عند دورك.", true);
+    });
+  },
+
+  onData: function (msg) {
+    if (!msg || !msg.type) return;
+    if (msg.type === "you") { S.myNum = msg.num; $("sStatus").textContent = "رقمك: " + hindi(msg.num); }
+    else if (msg.type === "state") { var wasMine = (S.turn === S.myNum); S.turn = msg.turn; S.mutedAll = !!msg.mutedAll; if (!wasMine && S.turn === S.myNum) S.selfMuted = true; S.updateMicUI(); if (S.turn === S.myNum && !S.hasMic && !S.micBusy) S.retryMic(false); }
+    else if (msg.type === "board") { Board.setPages(msg.srcs, msg.strokes, msg.cur); if (msg.show) { $("boardScreen").classList.add("show"); Board.refitSoon(); } }
+    else if (msg.type === "showBoard") { $("boardScreen").classList.add("show"); Board.refitSoon(); }
+    else if (msg.type === "hideBoard") { $("boardScreen").classList.remove("show"); }
+    else if (msg.type === "screenOn") { $("boardScreen").classList.add("show"); }
+    else if (msg.type === "screenOff") { S.hideScreen(); }
+    else if (msg.type === "bye") { S.teardown("انتهت الحصة — شكرًا لحضورك."); }
+    else if (msg.type === "pinBad") { S.teardown("رقم الدخول غير صحيح — اطلبه من معلمك ثم حاول ثانية."); }
+    else if (msg.type === "page") { Board.goto(msg.i, true); }
+    else if (msg.type === "seg") {
+      var pg = Board.pages[msg.seg.page];
+      if (pg) pg.strokes.push({ pts: [[msg.seg.x0, msg.seg.y0], [msg.seg.x1, msg.seg.y1]], color: msg.seg.color, w: msg.seg.w, erase: msg.seg.erase });
+      Board.drawSeg(msg.seg.page, msg.seg);
+    }
+    else if (msg.type === "syncPage") { var p2 = Board.pages[msg.i]; if (p2) { p2.strokes = msg.strokes || []; if (msg.i === Board.cur) Board.draw(); } }
+  },
+
+  torn: false,
+  teardown: function (msg) {
+    if (S.torn) return; S.torn = true;
+    if (S.call) { try { S.call.close(); } catch (e) {} S.call = null; }
+    if (S.audioEl) { try { S.audioEl.pause(); S.audioEl.srcObject = null; } catch (e) {} }
+    if (S.micStream) { S.micStream.getAudioTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); S.micStream = null; S.hasMic = false; }
+    S.hideScreen();
+    $("boardScreen").classList.remove("show");
+    if (S.conn) { try { S.conn.close(); } catch (e) {} S.conn = null; }
+    if (S.peer) { try { S.peer.destroy(); } catch (e) {} S.peer = null; }
+    S.myNum = null; S.turn = null;
+    $("btnJoin").disabled = false;
+    $("sStatus").textContent = msg || "انتهت الحصة.";
+  },
+
+  hideScreen: function () {
+    var v = $("bScreenVideo");
+    if (v) { v.classList.add("hidden"); try { v.srcObject = null; } catch (e) {} }
+    $("bScreenTag").classList.add("hidden");
+  },
+  canSpeak: function () { return S.myNum !== null && S.turn === S.myNum && !S.mutedAll; },
+  updateMicUI: function () {
+    var btn = $("bBtnMic"), st = $("bStatus");
+    var mine = S.canSpeak();
+    btn.disabled = !mine;
+    btn.classList.toggle("live", mine && !S.selfMuted);
+    btn.textContent = S.selfMuted && mine ? "🔇" : "🎙️";
+    st.classList.remove("hidden");
+    if (S.myNum === null) st.textContent = "جارٍ الدخول…";
+    else if (S.mutedAll) st.textContent = "المايك مكتوم للجميع — استمع";
+    else if (mine) st.textContent = S.selfMuted ? "دورك — اضغط المايك لتتكلم" : "دورك — تكلم، الجميع يسمعك";
+    else st.textContent = "استمع — دورك سيأتي";
+    S.applyMicGate();
+  },
+  applyMicGate: function () {
+    if (!S.micStream) return;
+    var tracks = S.micStream.getAudioTracks();
+    for (var i = 0; i < tracks.length; i++) tracks[i].enabled = S.canSpeak() && !S.selfMuted;
+  },
+  micTap: function () {
+    if (!S.canSpeak()) return;
+    if (!S.hasMic) { S.retryMic(true); return; }
+    S.selfMuted = !S.selfMuted;
+    S.updateMicUI();
+  },
+  retryMic: function (wantSpeak) {
+    if (S.micBusy) return; S.micBusy = true;
+    S.getMic().then(function (stream) {
+      S.micBusy = false;
+      if (!stream) { toast("لم نتمكن من فتح المايك — اسمح به من إعدادات المتصفح.", true); return; }
+      S.micStream = stream; S.hasMic = true; if (wantSpeak) S.selfMuted = false;
+      if (S.call && S.call.peerConnection) {
+        try {
+          var senders = S.call.peerConnection.getSenders();
+          for (var i = 0; i < senders.length; i++) if (senders[i].track && senders[i].track.kind === "audio") senders[i].replaceTrack(stream.getAudioTracks()[0]);
+        } catch (e) {}
+      }
+      S.updateMicUI();
+      if (wantSpeak) toast("تم فتح المايك — تكلم الآن.");
+    });
+  }
+};
+
+if (IS_STUDENT) S.init(); else T.init();
+</script>
+</body>
+</html>
